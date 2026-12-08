@@ -715,7 +715,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "**********",
+      "secret": "IFms3hCcQtSoj21rA2kV",
       "redirectUris": [
         "/realms/rsoi-lab5/account/*"
       ],
@@ -2653,6 +2653,23 @@
   "clientProfiles": {
     "profiles": []
   },
+  "users": [
+    {
+      "username": "testuser",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "User",
+      "email": "testuser@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ]
+    }
+  ],
   "clientPolicies": {
     "policies": []
   }

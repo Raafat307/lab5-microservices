@@ -1,0 +1,15 @@
+serviceName: loyalty
+image:
+  repository: raafat900/loyalty
+  tag: latest
+service:
+  port: 8050
+env:
+  - name: DB_HOST
+    value: "postgres-service"
+  - name: DB_PORT
+    value: "5432"
+  - name: DB_USER
+    value: "program"
+  - name: DB_PASSWORD
+    value: "test"

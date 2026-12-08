@@ -1,0 +1,49 @@
+{
+  "_": {
+    "postman_variable_scope": "environment",
+    "postman_exported_at": "2026-11-14T09:10:08.935Z",
+    "postman_exported_using": "Newman/6.2.3"
+  },
+  "id": "rsoi-lab2-local",
+  "name": "RSOI Lab2 Local",
+  "values": [
+    {
+      "type": "any",
+      "value": "http://localhost:8080",
+      "key": "baseUrl"
+    },
+    {
+      "type": "any",
+      "value": "http://localhost:8050",
+      "key": "loyaltyUrl"
+    },
+    {
+      "type": "any",
+      "value": "http://localhost:8060",
+      "key": "paymentUrl"
+    },
+    {
+      "type": "any",
+      "value": "http://localhost:8070",
+      "key": "reservationUrl"
+    },
+    {
+      "type": "any",
+      "value": "Test Max",
+      "key": "username"
+    },
+    {
+      "type": "any",
+      "value": "049161bb-badd-4fa8-9d90-87c9a82b0668",
+      "key": "hotelUid"
+    },
+    {
+      "type": "any",
+      "value": "",
+      "key": "reservationUid"
+    }
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_at": "2026-11-14T09:10:20.373Z",
+  "_postman_exported_using": "Newman/6.2.3"
+}

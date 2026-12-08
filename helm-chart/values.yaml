@@ -1,0 +1,25 @@
+# القيم الافتراضية (سيتم تجاوزها عند نشر كل خدمة)
+replicaCount: 1
+
+image:
+  repository: raafat900/gateway
+  tag: latest
+  pullPolicy: Always
+
+service:
+  type: ClusterIP
+  port: 8080
+
+serviceName: gateway
+
+env:
+  - name: LOYALTY_URL
+    value: "http://loyalty-service:8050"
+  - name: PAYMENT_URL
+    value: "http://payment-service:8060"
+  - name: RESERVATION_URL
+    value: "http://reservation-service:8070"
+
+ingress:
+  enabled: false
+  host: localhost

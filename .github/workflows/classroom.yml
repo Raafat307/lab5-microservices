@@ -40,42 +40,60 @@ jobs:
           sudo apt-get update && sudo apt-get install -y jq
           npm install -g newman
 
-      - name: Start all services (including Keycloak)
+      - name: Start all services
         run: |
           docker compose up -d
-          echo "Waiting for Keycloak (this may take 3-5 minutes)..."
-          for i in {1..150}; do
-            if curl -s -o /dev/null -w "%{http_code}" http://localhost:8090/realms/rsoi-lab5 | grep -q "200"; then
-              echo "Keycloak is ready"
-              break
+          echo "Containers started. Waiting for Keycloak to build (may take 3-5 min)..."
+
+      # ⭐ الخطوة الأهم: الانتظار حتى يعمل token endpoint نفسه
+      - name: Wait for Keycloak Token Endpoint
+        env:
+          CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
+          TEST_PASSWORD: ${{ secrets.KEYCLOAK_TEST_PASSWORD }}
+        run: |
+          echo "Polling Keycloak token endpoint (max 10 minutes)..."
+          for i in $(seq 1 100); do
+            RESPONSE=$(curl --max-time 5 -s -X POST "http://localhost:8090/realms/rsoi-lab5/protocol/openid-connect/token" \
+              -H "Content-Type: application/x-www-form-urlencoded" \
+              -d "client_id=rsoi-client" \
+              -d "client_secret=$CLIENT_SECRET" \
+              -d "username=testuser" \
+              -d "password=$TEST_PASSWORD" \
+              -d "grant_type=password" \
+              -d "scope=openid profile email" 2>&1 || true)
+          
+            TOKEN=$(echo "$RESPONSE" | jq -r '.access_token // empty' 2>/dev/null || echo "")
+          
+            if [ -n "$TOKEN" ]; then
+              echo "✅ Token endpoint is ready (attempt $i)"
+              echo "TOKEN=$TOKEN" >> $GITHUB_ENV
+              exit 0
             fi
-            echo "Attempt $i: Keycloak not ready yet..."
-            sleep 3
+          
+            echo "Attempt $i: response=${RESPONSE:0:150}"
+            sleep 5
           done
-          echo "Waiting for Gateway..."
+          
+          echo "❌ Timeout waiting for Keycloak token endpoint"
+          echo "=== Keycloak logs ==="
+          docker compose logs keycloak --tail 100
+          exit 1
+
+      - name: Wait for Gateway
+        run: |
           for i in {1..60}; do
             if curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/manage/health | grep -q "200"; then
               echo "Gateway is ready"
-              break
+              exit 0
             fi
             sleep 2
           done
+          echo "Gateway not ready"
+          docker compose logs gateway --tail 50
+          exit 1
 
-      - name: Debug - Test Keycloak token manually
-        env:
-          CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
-        run: |
-          echo "Getting token from Keycloak..."
-          curl -s -X POST "http://localhost:8090/realms/rsoi-lab5/protocol/openid-connect/token" \
-            -H "Content-Type: application/x-www-form-urlencoded" \
-            -d "client_id=rsoi-client" \
-            -d "client_secret=$CLIENT_SECRET" \
-            -d "username=testuser" \
-            -d "password=password" \
-            -d "grant_type=password" \
-            -d "scope=openid profile email" | head -c 500
-
-      - name: Run OAuth2 Tests
+      # ✅ تشغيل السكربت الرئيسي (الذي يجرب كل المراحل)
+      - name: Run OAuth2 Fault Tolerance Tests
         env:
           KEYCLOAK_URL: http://localhost:8090
           CLIENT_ID: rsoi-client
@@ -84,41 +102,25 @@ jobs:
           TEST_PASSWORD: ${{ secrets.KEYCLOAK_TEST_PASSWORD }}
         run: |
           chmod +x scripts/test-script.sh
-          # تشغيل السكربت (سيتوقف عند kubectl scale، لكن success سينجح)
-          bash scripts/test-script.sh v2 loyalty default || true
+          bash scripts/test-script.sh v2 loyalty default
 
-      - name: Run Newman directly (final verification)
-        env:
-          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+      # ✅ التحقق النهائي بـ Newman مع Business Logic folder
+      - name: Run Newman - Business Logic (final verification)
         run: |
-          # الحصول على التوكن
-          TOKEN=$(curl -s -X POST "http://localhost:8090/realms/rsoi-lab5/protocol/openid-connect/token" \
-            -H "Content-Type: application/x-www-form-urlencoded" \
-            -d "client_id=rsoi-client" \
-            -d "client_secret=${{ secrets.KEYCLOAK_CLIENT_SECRET }}" \
-            -d "username=testuser" \
-            -d "password=password" \
-            -d "grant_type=password" \
-            -d "scope=openid profile email" | jq -r '.access_token')
-          
-          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
-            echo "❌ Failed to get token"
-            exit 1
-          fi
-          echo "✅ Token obtained"
-          
-          # تشغيل Newman مع التوكن
           newman run v2/postman/collection.json \
             -e v2/postman/environment.json \
-            --env-var "access_token=$TOKEN" \
+            --env-var "access_token=${{ env.TOKEN }}" \
             --folder "Business Logic"
 
       - name: Show logs on failure
         if: failure()
         run: |
-          docker compose logs keycloak
-          docker compose logs gateway
-          docker compose logs loyalty
+          echo "=== Keycloak logs ==="
+          docker compose logs keycloak --tail 100
+          echo "=== Gateway logs ==="
+          docker compose logs gateway --tail 50
+          echo "=== Loyalty logs ==="
+          docker compose logs loyalty --tail 50
 
       - name: Stop services
         if: always()

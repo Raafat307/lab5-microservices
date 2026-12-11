@@ -45,7 +45,7 @@ jobs:
           docker compose up -d
           echo "Containers started. Waiting for Keycloak to build (may take 3-5 min)..."
 
-      # ⭐ الخطوة الأهم: الانتظار حتى يعمل token endpoint نفسه
+      # ⭐ انتظر حتى يعمل token endpoint (وليس فقط realm endpoint)
       - name: Wait for Keycloak Token Endpoint
         env:
           CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
@@ -75,7 +75,6 @@ jobs:
           done
           
           echo "❌ Timeout waiting for Keycloak token endpoint"
-          echo "=== Keycloak logs ==="
           docker compose logs keycloak --tail 100
           exit 1
 
@@ -92,7 +91,7 @@ jobs:
           docker compose logs gateway --tail 50
           exit 1
 
-      # ✅ تشغيل السكربت الرئيسي (الذي يجرب كل المراحل)
+      # ✅ اختبار تحمل الأخطاء (يوقف ويشغل loyalty عبر docker compose)
       - name: Run OAuth2 Fault Tolerance Tests
         env:
           KEYCLOAK_URL: http://localhost:8090
@@ -104,12 +103,36 @@ jobs:
           chmod +x scripts/test-script.sh
           bash scripts/test-script.sh v2 loyalty default
 
-      # ✅ التحقق النهائي بـ Newman مع Business Logic folder
+      # ✅ تحقق نهائي بـ Newman (مع الحصول على توكن جديد لضمان الصلاحية)
       - name: Run Newman - Business Logic (final verification)
+        env:
+          CLIENT_SECRET: ${{ secrets.KEYCLOAK_CLIENT_SECRET }}
+          TEST_PASSWORD: ${{ secrets.KEYCLOAK_TEST_PASSWORD }}
         run: |
+          # انتظر قليلاً حتى تستقر الخدمات بعد اختبارات الإيقاف/التشغيل
+          sleep 5
+          
+          # الحصول على توكن جديد (لأن القديم قد يكون انتهت صلاحيته)
+          echo "Getting fresh token..."
+          TOKEN=$(curl -s -X POST "http://localhost:8090/realms/rsoi-lab5/protocol/openid-connect/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            -d "client_id=rsoi-client" \
+            -d "client_secret=$CLIENT_SECRET" \
+            -d "username=testuser" \
+            -d "password=$TEST_PASSWORD" \
+            -d "grant_type=password" \
+            -d "scope=openid profile email" | jq -r '.access_token')
+          
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "❌ Failed to get fresh token"
+            exit 1
+          fi
+          echo "✅ Fresh token obtained"
+          
+          # تشغيل Newman
           newman run v2/postman/collection.json \
             -e v2/postman/environment.json \
-            --env-var "access_token=${{ env.TOKEN }}" \
+            --env-var "access_token=$TOKEN" \
             --folder "Business Logic"
 
       - name: Show logs on failure

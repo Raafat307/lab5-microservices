@@ -10,7 +10,7 @@ services:
     ports:
       - "8090:8080"
     volumes:
-      - ./keycloak/keycloak-realm.json:/opt/keycloak/data/import/keycloak-realm.json
+      - ./keycloak/rsoi-lab5-realm.json:/opt/keycloak/data/import/rsoi-lab5-realm.json
     networks:
       - rsoi-network
 

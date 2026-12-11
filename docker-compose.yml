@@ -38,7 +38,7 @@ services:
     build:
       context: .
       dockerfile: loyalty/Dockerfile
-    image: raafat900/loyalty:latest
+    image: raafat900/loyalty:v5
     container_name: rsoi-loyalty
     depends_on:
       postgres:
@@ -57,7 +57,7 @@ services:
     build:
       context: .
       dockerfile: payment/Dockerfile
-    image: raafat900/payment:latest
+    image: raafat900/payment:v5
     container_name: rsoi-payment
     depends_on:
       postgres:
@@ -76,7 +76,7 @@ services:
     build:
       context: .
       dockerfile: reservation/Dockerfile
-    image: raafat900/reservation:latest
+    image: raafat900/reservation:v5
     container_name: rsoi-reservation
     depends_on:
       postgres:
@@ -95,7 +95,7 @@ services:
     build:
       context: .
       dockerfile: gateway/Dockerfile
-    image: raafat900/gateway:latest
+    image: raafat900/gateway:v5
     container_name: rsoi-gateway
     depends_on:
       - loyalty

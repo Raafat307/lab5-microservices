@@ -1,4 +1,4 @@
-package ru.bmstu.rsoi.payment.config;
+package ru.bmstu.rsoi.reservation.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
